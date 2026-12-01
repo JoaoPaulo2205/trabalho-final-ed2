@@ -5,9 +5,9 @@ Engenharia de Software (5º Período) — Campus Rio Verde
 
 ## Integrantes
 
-- _a definir_
-- _a definir_
-- _a definir_
+- João Paulo
+- Henrique Antunes
+- Carlos Felix
 
 ## Estrutura de dados
 
