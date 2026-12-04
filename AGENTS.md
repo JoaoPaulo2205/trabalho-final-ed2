@@ -70,6 +70,7 @@ Todos os commits devem seguir o padrão **Conventional Commits** em **uma única
 ### Regras dos Commits
 
 - **Proibido usar body** (mantenha a mensagem em apenas 1 linha).
+- **Proibido incluir `Co-authored-by`** ou qualquer trailer/footer no commit.
 - Escreva a descrição de forma objetiva, iniciando em minúsculo após `: ` e sem ponto final.
 - **Rastreabilidade obrigatória:** cada integrante da equipe deve fazer commits próprios nas suas respectivas issues (não concentre os commits do trio em uma única conta).
 
@@ -78,6 +79,7 @@ Todos os commits devem seguir o padrão **Conventional Commits** em **uma única
 ## 3. Regras Técnicas do Projeto
 
 - **Linguagem:** Exclusivamente **Go** (`.go`).
+- **Sem comentários no código:** não deixe comentários (`//` ou `/* ... */`) nos arquivos `.go`; escreva código limpo e autoexplicativo com nomes claros de funções, structs e variáveis.
 - **Implementação Autoral:** É proibido utilizar bibliotecas externas de grafos ou caminho mínimo. A lista de adjacência, a fila de prioridade (Min-Heap) e o algoritmo de Dijkstra devem ser implementados manualmente pela equipe.
 - **Tratamento Defensivo:** Nenhuma operação pode gerar `panic` por referência nula, grafo vazio, vértice/aresta inexistente, peso menor ou igual a zero ou destino inalcançável.
 - **Organização Modular:** Manter separação clara entre estrutura de dados (`internal/graph`), ingestão OpenStreetMap (`internal/osm`), lógica de roteirização (`internal/router`) e interface de usuário (`internal/ui` / `cmd`).
