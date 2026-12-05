@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dijkstra Maps — Roteamento Urbano</title>
+    <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div class="app-layout">
+    <aside class="sidebar">
+        <header class="brand">
+            <h1>Dijkstra Maps</h1>
+            <span id="mode-badge" class="badge">Carregando...</span>
+        </header>
+
+        <section class="card">
+            <h2>Seleção de Pontos</h2>
+            <p class="hint">Clique no mapa ou nos nós para definir Origem (A) e Destino (B).</p>
+            <div class="point-row">
+                <span class="pin pin-a">A</span>
+                <span id="label-origin" class="point-text">Não selecionado</span>
+            </div>
+            <div class="point-row">
+                <span class="pin pin-b">B</span>
+                <span id="label-dest" class="point-text">Não selecionado</span>
+            </div>
+            <button id="btn-clear" class="btn btn-secondary">Limpar Seleção</button>
+        </section>
+
+        <section id="alert-box" class="alert hidden"></section>
+
+        <section id="route-card" class="card hidden">
+            <div class="route-header">
+                <h2>Menor Caminho</h2>
+                <span id="metric-diff" class="diff-badge hidden"></span>
+            </div>
+            <div class="metrics">
+                <div class="metric">
+                    <span class="metric-label">Distância Total</span>
+                    <strong id="metric-distance">—</strong>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Vértices</span>
+                    <strong id="metric-vertices">—</strong>
+                </div>
+            </div>
+            <h3>Ruas do Trajeto</h3>
+            <ul id="street-list" class="street-list"></ul>
+        </section>
+
+        <section class="card">
+            <h2>Vias Interditadas</h2>
+            <p class="hint">Clique na placa ⛔ da rota para interditar ou liberar a via.</p>
+            <ul id="blocked-list" class="blocked-list">
+                <li class="empty">Nenhuma via interditada</li>
+            </ul>
+        </section>
+
+        <footer class="stats-footer">
+            <span>Vértices: <strong id="stat-vertices">0</strong></span>
+            <span>Arestas: <strong id="stat-edges">0</strong></span>
+            <span>Bloqueadas: <strong id="stat-blocked">0</strong></span>
+        </footer>
+    </aside>
+
+    <main class="map-container">
+        <div id="google-map" class="map-view"></div>
+        <canvas id="offline-canvas" class="map-view hidden"></canvas>
+    </main>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
