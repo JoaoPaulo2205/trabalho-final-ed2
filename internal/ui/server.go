@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"math"
 	"net/http"
+	"os"
 	"sort"
 	"strconv"
 	"sync"
@@ -30,6 +31,7 @@ type Edge struct {
 	ToLon    float64 `json:"toLon"`
 	Distance float64 `json:"distance"`
 	Street   string  `json:"street"`
+	Blocked  bool    `json:"blocked"`
 }
 
 type RouteResponse struct {
@@ -42,6 +44,7 @@ type MockServer struct {
 	mu       sync.RWMutex
 	vertices map[int]Vertex
 	edges    []*Edge
+	blocked  map[string]bool
 }
 
 func NewMockServer() *MockServer {
@@ -57,6 +60,7 @@ func NewMockServer() *MockServer {
 			8: {ID: 8, Name: "R. Coronel Vaiano x R. Rafael Nascimento", Lat: -17.7961, Lon: -50.9165},
 			9: {ID: 9, Name: "R. Coronel Vaiano x R. Costa Gomes", Lat: -17.7961, Lon: -50.9138},
 		},
+		blocked: make(map[string]bool),
 	}
 
 	raw := []struct {
@@ -96,12 +100,21 @@ func (s *MockServer) Handler() http.Handler {
 	mux := http.NewServeMux()
 	sub, _ := fs.Sub(webFiles, "web")
 	mux.Handle("/", http.FileServer(http.FS(sub)))
+	mux.HandleFunc("/api/config", s.handleConfig)
 	mux.HandleFunc("/api/stats", s.handleStats)
-	mux.HandleFunc("/api/vertices", s.handleVertices)
 	mux.HandleFunc("/api/edges", s.handleEdges)
 	mux.HandleFunc("/api/nearest", s.handleNearest)
 	mux.HandleFunc("/api/route", s.handleRoute)
+	mux.HandleFunc("/api/block", s.handleBlock(true))
+	mux.HandleFunc("/api/unblock", s.handleBlock(false))
+	mux.HandleFunc("/api/blocked", s.handleBlockedList)
 	return mux
+}
+
+func (s *MockServer) handleConfig(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{
+		"mapsApiKey": os.Getenv("GOOGLE_MAPS_API_KEY"),
+	})
 }
 
 func (s *MockServer) handleStats(w http.ResponseWriter, r *http.Request) {
@@ -110,20 +123,8 @@ func (s *MockServer) handleStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]int{
 		"vertices": len(s.vertices),
 		"edges":    len(s.edges) / 2,
+		"blocked":  len(s.blocked),
 	})
-}
-
-func (s *MockServer) handleVertices(w http.ResponseWriter, r *http.Request) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	list := make([]Vertex, 0, len(s.vertices))
-	for _, v := range s.vertices {
-		list = append(list, v)
-	}
-	sort.Slice(list, func(i, j int) bool {
-		return list[i].ID < list[j].ID
-	})
-	writeJSON(w, http.StatusOK, list)
 }
 
 func (s *MockServer) handleEdges(w http.ResponseWriter, r *http.Request) {
@@ -131,7 +132,9 @@ func (s *MockServer) handleEdges(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.RUnlock()
 	out := make([]Edge, 0, len(s.edges))
 	for _, e := range s.edges {
-		out = append(out, *e)
+		cp := *e
+		cp.Blocked = s.blocked[edgeKey(e.From, e.To)]
+		out = append(out, cp)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -140,7 +143,7 @@ func (s *MockServer) handleNearest(w http.ResponseWriter, r *http.Request) {
 	lat, err1 := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	lon, err2 := strconv.ParseFloat(r.URL.Query().Get("lon"), 64)
 	if err1 != nil || err2 != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Coordenadas inválidas."})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "coordenadas inválidas"})
 		return
 	}
 
@@ -163,7 +166,7 @@ func (s *MockServer) handleRoute(w http.ResponseWriter, r *http.Request) {
 	from, err1 := strconv.Atoi(r.URL.Query().Get("from"))
 	to, err2 := strconv.Atoi(r.URL.Query().Get("to"))
 	if err1 != nil || err2 != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Selecione vértices válidos para origem e destino."})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "parâmetros from e to inválidos"})
 		return
 	}
 
@@ -171,11 +174,11 @@ func (s *MockServer) handleRoute(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.RUnlock()
 
 	if _, ok := s.vertices[from]; !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Vértice de origem não encontrado."})
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "vértice de origem não encontrado"})
 		return
 	}
 	if _, ok := s.vertices[to]; !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Vértice de destino não encontrado."})
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "vértice de destino não encontrado"})
 		return
 	}
 
@@ -204,7 +207,7 @@ func (s *MockServer) handleRoute(w http.ResponseWriter, r *http.Request) {
 		visited[u] = true
 
 		for _, e := range s.edges {
-			if e.From != u {
+			if e.From != u || s.blocked[edgeKey(e.From, e.To)] {
 				continue
 			}
 			alt := dist[u] + e.Distance
@@ -218,7 +221,7 @@ func (s *MockServer) handleRoute(w http.ResponseWriter, r *http.Request) {
 
 	if dist[to] == math.MaxFloat64 {
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{
-			"error": "Destino inalcançável a partir da origem selecionada.",
+			"error": "Nenhum caminho disponível: as vias de acesso estão interditadas.",
 		})
 		return
 	}
@@ -240,6 +243,65 @@ func (s *MockServer) handleRoute(w http.ResponseWriter, r *http.Request) {
 		Streets:       streets,
 		TotalDistance: math.Round(dist[to]*10) / 10,
 	})
+}
+
+func (s *MockServer) handleBlock(block bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use POST"})
+			return
+		}
+		var req struct {
+			From int `json:"from"`
+			To   int `json:"to"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "JSON inválido"})
+			return
+		}
+
+		s.mu.Lock()
+		key := edgeKey(req.From, req.To)
+		if block {
+			s.blocked[key] = true
+		} else {
+			delete(s.blocked, key)
+		}
+		s.mu.Unlock()
+
+		writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "blocked": block})
+	}
+}
+
+func (s *MockServer) handleBlockedList(w http.ResponseWriter, r *http.Request) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	seen := make(map[string]bool)
+	var list []Edge
+	for _, e := range s.edges {
+		key := edgeKey(e.From, e.To)
+		if s.blocked[key] && !seen[key] {
+			seen[key] = true
+			cp := *e
+			cp.Blocked = true
+			list = append(list, cp)
+		}
+	}
+	sort.Slice(list, func(i, j int) bool {
+		return list[i].Street < list[j].Street
+	})
+	if list == nil {
+		list = []Edge{}
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+func edgeKey(a, b int) string {
+	if a > b {
+		a, b = b, a
+	}
+	return strconv.Itoa(a) + "-" + strconv.Itoa(b)
 }
 
 func haversine(lat1, lon1, lat2, lon2 float64) float64 {
