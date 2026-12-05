@@ -50,6 +50,10 @@ body {
     font-weight: 600;
 }
 
+.badge.offline {
+    background: #d97706;
+}
+
 .card {
     background: #0f172a;
     border: 1px solid #334155;
@@ -79,34 +83,23 @@ body {
     line-height: 1.4;
 }
 
-.field-label {
+.point-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: #e2e8f0;
-}
-
-.select-input {
-    width: 100%;
-    background: #1e293b;
-    color: #f8fafc;
-    border: 1px solid #334155;
-    border-radius: 6px;
-    padding: 8px 10px;
-    font-size: 0.85rem;
+    gap: 10px;
+    font-size: 0.88rem;
 }
 
 .pin {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     font-weight: 700;
-    font-size: 0.75rem;
+    font-size: 0.78rem;
+    flex-shrink: 0;
 }
 
 .pin-a {
@@ -119,11 +112,11 @@ body {
     color: #fff;
 }
 
-.btn-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    margin-top: 4px;
+.point-text {
+    color: #e2e8f0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .btn {
@@ -133,16 +126,44 @@ body {
     font-size: 0.82rem;
     font-weight: 600;
     cursor: pointer;
+    transition: opacity 0.15s;
 }
 
-.btn-primary {
-    background: #2563eb;
-    color: #fff;
+.btn:hover {
+    opacity: 0.9;
 }
 
 .btn-secondary {
     background: #334155;
     color: #f8fafc;
+}
+
+.btn-success {
+    background: #16a34a;
+    color: #fff;
+    padding: 4px 8px;
+    font-size: 0.75rem;
+}
+
+.btn-sign {
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.12s, background 0.12s, border-color 0.12s;
+}
+
+.btn-sign:hover {
+    transform: scale(1.12);
+    background: #7f1d1d;
+    border-color: #ef4444;
 }
 
 .alert {
@@ -152,10 +173,26 @@ body {
     padding: 12px;
     border-radius: 8px;
     font-size: 0.85rem;
+    line-height: 1.4;
 }
 
 .hidden {
     display: none !important;
+}
+
+.route-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.diff-badge {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #f59e0b;
+    color: #0f172a;
 }
 
 .metrics {
@@ -179,24 +216,36 @@ body {
 }
 
 .metric strong {
-    font-size: 1.05rem;
+    font-size: 1.15rem;
     color: #38bdf8;
 }
 
-.street-list {
+.street-list,
+.blocked-list {
     list-style: none;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    max-height: 220px;
+    max-height: 180px;
     overflow-y: auto;
 }
 
-.street-item {
+.street-item,
+.blocked-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     background: #1e293b;
     padding: 8px 10px;
     border-radius: 6px;
     font-size: 0.82rem;
+}
+
+.blocked-list li.empty {
+    color: #64748b;
+    background: transparent;
+    padding: 0;
 }
 
 .stats-footer {
@@ -205,7 +254,7 @@ body {
     border-top: 1px solid #334155;
     display: flex;
     justify-content: space-between;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     color: #94a3b8;
 }
 
@@ -219,5 +268,4 @@ body {
     width: 100%;
     height: 100%;
     display: block;
-    cursor: crosshair;
 }
