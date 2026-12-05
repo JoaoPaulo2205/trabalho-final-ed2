@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dijkstra Maps — Roteamento Urbano</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar">
+    <header class="brand">
+      <h1>Dijkstra Maps</h1>
+      <span class="badge">Web UI Go</span>
+    </header>
+
+    <section class="card">
+      <h2>Seleção de Pontos</h2>
+      <p class="hint">Selecione nos campos abaixo ou clique diretamente no grafo para definir Origem (A) e Destino (B).</p>
+
+      <label class="field-label" for="select-origin">
+        <span class="pin pin-a">A</span> Origem
+      </label>
+      <select id="select-origin" class="select-input">
+        <option value="">Selecione a origem...</option>
+      </select>
+
+      <label class="field-label" for="select-dest">
+        <span class="pin pin-b">B</span> Destino
+      </label>
+      <select id="select-dest" class="select-input">
+        <option value="">Selecione o destino...</option>
+      </select>
+
+      <div class="btn-row">
+        <button id="btn-route" class="btn btn-primary">Calcular Rota</button>
+        <button id="btn-clear" class="btn btn-secondary">Limpar</button>
+      </div>
+    </section>
+
+    <section id="alert-box" class="alert hidden"></section>
+
+    <section id="route-card" class="card hidden">
+      <h2>Menor Caminho</h2>
+      <div class="metrics">
+        <div class="metric">
+          <span class="metric-label">Custo Total</span>
+          <strong id="metric-distance">—</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Vértices</span>
+          <strong id="metric-vertices">—</strong>
+        </div>
+      </div>
+      <h3>Sequência do Trajeto</h3>
+      <ul id="street-list" class="street-list"></ul>
+    </section>
+
+    <footer class="stats-footer">
+      <span>Vértices: <strong id="stat-vertices">0</strong></span>
+      <span>Arestas: <strong id="stat-edges">0</strong></span>
+    </footer>
+  </aside>
+
+  <main class="map-container">
+    <canvas id="graph-canvas" class="map-view"></canvas>
+  </main>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
