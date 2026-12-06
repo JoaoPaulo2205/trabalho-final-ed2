@@ -21,12 +21,22 @@ func (g *Graph) AddVertex(v Vertex) error {
 	if g == nil {
 		return errors.New("graph is nil")
 	}
+	g.ensureInitialized()
 	if _, exists := g.Vertices[v.ID]; exists {
 		return errors.New("vertex already exists")
 	}
 	g.Vertices[v.ID] = v
 	g.Adj[v.ID] = []*Edge{}
 	return nil
+}
+
+func (g *Graph) ensureInitialized() {
+	if g.Vertices == nil {
+		g.Vertices = make(map[int64]Vertex)
+	}
+	if g.Adj == nil {
+		g.Adj = make(map[int64][]*Edge)
+	}
 }
 
 func (g *Graph) AddEdge(from, to int64, weight float64, street string) error {
