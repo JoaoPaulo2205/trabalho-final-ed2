@@ -1,0 +1,125 @@
+package graph
+
+import (
+	"errors"
+	"math"
+)
+
+type Graph struct {
+	Vertices map[int64]Vertex
+	Adj      map[int64][]*Edge
+}
+
+func NewGraph() *Graph {
+	return &Graph{
+		Vertices: make(map[int64]Vertex),
+		Adj:      make(map[int64][]*Edge),
+	}
+}
+
+func (g *Graph) AddVertex(v Vertex) error {
+	if g == nil {
+		return errors.New("graph is nil")
+	}
+	if _, exists := g.Vertices[v.ID]; exists {
+		return errors.New("vertex already exists")
+	}
+	g.Vertices[v.ID] = v
+	g.Adj[v.ID] = []*Edge{}
+	return nil
+}
+
+func (g *Graph) AddEdge(from, to int64, weight float64, street string) error {
+	if g == nil {
+		return errors.New("graph is nil")
+	}
+	if math.IsNaN(weight) || math.IsInf(weight, 0) || weight <= 0 {
+		return errors.New("edge weight must be greater than zero")
+	}
+	if _, ok := g.Vertices[from]; !ok {
+		return errors.New("origin vertex not found")
+	}
+	if _, ok := g.Vertices[to]; !ok {
+		return errors.New("destination vertex not found")
+	}
+	for _, edge := range g.Adj[from] {
+		if edge.To == to {
+			return errors.New("edge already exists")
+		}
+	}
+	g.Adj[from] = append(g.Adj[from], &Edge{
+		To:         to,
+		Weight:     weight,
+		StreetName: street,
+		Blocked:    false,
+	})
+	return nil
+}
+
+func (g *Graph) RemoveVertex(id int64) error {
+	if g == nil {
+		return errors.New("graph is nil")
+	}
+	if _, ok := g.Vertices[id]; !ok {
+		return errors.New("vertex not found")
+	}
+	delete(g.Vertices, id)
+	delete(g.Adj, id)
+	for fromID, edges := range g.Adj {
+		filtered := edges[:0]
+		for _, edge := range edges {
+			if edge.To != id {
+				filtered = append(filtered, edge)
+			}
+		}
+		g.Adj[fromID] = filtered
+	}
+	return nil
+}
+
+func (g *Graph) RemoveEdge(from, to int64) error {
+	if g == nil {
+		return errors.New("graph is nil")
+	}
+	if _, ok := g.Vertices[from]; !ok {
+		return errors.New("origin vertex not found")
+	}
+	if _, ok := g.Vertices[to]; !ok {
+		return errors.New("destination vertex not found")
+	}
+	edges := g.Adj[from]
+	for i, edge := range edges {
+		if edge.To == to {
+			g.Adj[from] = append(edges[:i], edges[i+1:]...)
+			return nil
+		}
+	}
+	return errors.New("edge not found")
+}
+
+func (g *Graph) BlockEdge(from, to int64) error {
+	return g.setEdgeBlocked(from, to, true)
+}
+
+func (g *Graph) UnblockEdge(from, to int64) error {
+	return g.setEdgeBlocked(from, to, false)
+}
+
+func (g *Graph) setEdgeBlocked(from, to int64, blocked bool) error {
+	if g == nil {
+		return errors.New("graph is nil")
+	}
+	if _, ok := g.Vertices[from]; !ok {
+		return errors.New("origin vertex not found")
+	}
+	if _, ok := g.Vertices[to]; !ok {
+		return errors.New("destination vertex not found")
+	}
+	for _, edge := range g.Adj[from] {
+		if edge.To == to {
+			edge.Blocked = blocked
+			return nil
+		}
+	}
+	return errors.New("edge not found")
+}
