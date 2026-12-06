@@ -1,13 +1,17 @@
 # Trabalho Final — Estrutura de Dados 2
 
-Trabalho Final Prático — Estruturas de Dados Avançadas no Mundo Real
+Trabalho Final Prático — Estruturas de Dados Avançadas no Mundo Real  
 Engenharia de Software (5º Período) — Campus Rio Verde
+
+## Descrição
+
+Aplicação web em **Go** para cálculo de menor rota com o algoritmo de **Dijkstra** sobre malhas viárias carregadas do **OpenStreetMap**, com bloqueio e desbloqueio dinâmico de vias, recálculo automático de rota e visualização interativa em **Google Maps** ou em **modo offline via HTML5 Canvas** (com zoom, pan, destaque de cruzamentos e nome de rua no *hover*).
 
 ## Integrantes
 
-- João Paulo
-- Henrique Antunes
-- Carlos Felix
+- João Paulo Gomes de Oliveira Sousa
+- Henrique Antunes da Silva
+- Carlos Henrique Felix de Sousa
 
 ## Estrutura de dados
 
@@ -25,22 +29,3 @@ Grafo Ponderado com caminho mínimo via Dijkstra, aplicado à roteirização urb
 │   └── ui/           # Interface de usuário
 ├── data/             # Recorte do mapa offline
 └── docs/             # RF, RNF e Manual de Usuário
-```
-
-## Como executar
-
-Pré-requisito: Go 1.22 ou superior.
-
-```bash
-go run ./cmd/app
-```
-
-## Como testar
-
-```bash
-go test ./...
-```
-
-## Contribuição
-
-Antes de contribuir, leia o [AGENTS.md](AGENTS.md) com o padrão de branches, commits e regras técnicas do projeto.
