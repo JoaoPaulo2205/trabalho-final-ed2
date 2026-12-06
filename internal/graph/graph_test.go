@@ -216,3 +216,32 @@ func BenchmarkShortestPath(b *testing.B) {
 		}
 	}
 }
+
+func TestZeroValueGraphDoesNotPanic(t *testing.T) {
+	var g Graph
+	if _, err := g.ShortestPath(1, 2); err == nil {
+		t.Error("expected error on empty zero-value graph")
+	}
+	if err := g.AddEdge(1, 2, 10, "Rua"); err == nil {
+		t.Error("expected error adding edge without vertices")
+	}
+	if err := g.BlockEdge(1, 2); err == nil {
+		t.Error("expected error blocking edge on empty graph")
+	}
+	if err := g.RemoveVertex(1); err == nil {
+		t.Error("expected error removing missing vertex")
+	}
+	if err := g.AddVertex(Vertex{ID: 1}); err != nil {
+		t.Fatalf("unexpected error adding vertex to zero-value graph: %v", err)
+	}
+	if err := g.AddVertex(Vertex{ID: 2}); err != nil {
+		t.Fatalf("unexpected error adding vertex to zero-value graph: %v", err)
+	}
+	if err := g.AddEdge(1, 2, 10, "Rua"); err != nil {
+		t.Fatalf("unexpected error adding edge to zero-value graph: %v", err)
+	}
+	route, err := g.ShortestPath(1, 2)
+	if err != nil || route.TotalDistance != 10 {
+		t.Fatalf("expected route of 10, got %+v (err: %v)", route, err)
+	}
+}

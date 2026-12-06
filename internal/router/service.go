@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	ErrNilService   = errors.New("servico de roteirizacao nulo")
+	ErrNilService   = errors.New("serviço de roteirização nulo")
 	ErrMapNotLoaded = errors.New("nenhum mapa carregado")
 )
 
@@ -90,11 +90,7 @@ func (service *RouterService) FindRoute(startID, endID int64) (graph.RouteResult
 		return graph.RouteResult{}, ErrMapNotLoaded
 	}
 
-	route, err := service.graph.ShortestPath(startID, endID)
-	if err != nil {
-		return graph.RouteResult{}, fmt.Errorf("falha ao calcular rota de %d para %d: %w", startID, endID, err)
-	}
-	return route, nil
+	return service.graph.ShortestPath(startID, endID)
 }
 
 func (service *RouterService) FindNearestVertex(lat, lon float64) (graph.Vertex, error) {
@@ -102,7 +98,7 @@ func (service *RouterService) FindNearestVertex(lat, lon float64) (graph.Vertex,
 		return graph.Vertex{}, ErrNilService
 	}
 	if !isValidCoordinate(lat, lon) {
-		return graph.Vertex{}, errors.New("coordenadas invalidas")
+		return graph.Vertex{}, errors.New("coordenadas inválidas")
 	}
 
 	service.mu.RLock()
@@ -181,10 +177,7 @@ func (service *RouterService) setStreetBlocked(fromID, toID int64, blocked bool)
 	} else {
 		err = service.graph.UnblockEdge(fromID, toID)
 	}
-	if err != nil {
-		return fmt.Errorf("falha ao alterar interdicao de %d para %d: %w", fromID, toID, err)
-	}
-	return nil
+	return err
 }
 
 func (service *RouterService) Stats() (vertices int, edges int, blocked int) {

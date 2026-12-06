@@ -19,32 +19,42 @@ func NewGraph() *Graph {
 
 func (g *Graph) AddVertex(v Vertex) error {
 	if g == nil {
-		return errors.New("graph is nil")
+		return errors.New("grafo nulo")
 	}
+	g.ensureInitialized()
 	if _, exists := g.Vertices[v.ID]; exists {
-		return errors.New("vertex already exists")
+		return errors.New("vértice já existe")
 	}
 	g.Vertices[v.ID] = v
 	g.Adj[v.ID] = []*Edge{}
 	return nil
 }
 
+func (g *Graph) ensureInitialized() {
+	if g.Vertices == nil {
+		g.Vertices = make(map[int64]Vertex)
+	}
+	if g.Adj == nil {
+		g.Adj = make(map[int64][]*Edge)
+	}
+}
+
 func (g *Graph) AddEdge(from, to int64, weight float64, street string) error {
 	if g == nil {
-		return errors.New("graph is nil")
+		return errors.New("grafo nulo")
 	}
 	if math.IsNaN(weight) || math.IsInf(weight, 0) || weight <= 0 {
-		return errors.New("edge weight must be greater than zero")
+		return errors.New("o peso da aresta deve ser maior que zero")
 	}
 	if _, ok := g.Vertices[from]; !ok {
-		return errors.New("origin vertex not found")
+		return errors.New("vértice de origem não encontrado")
 	}
 	if _, ok := g.Vertices[to]; !ok {
-		return errors.New("destination vertex not found")
+		return errors.New("vértice de destino não encontrado")
 	}
 	for _, edge := range g.Adj[from] {
 		if edge.To == to {
-			return errors.New("edge already exists")
+			return errors.New("aresta já existe")
 		}
 	}
 	g.Adj[from] = append(g.Adj[from], &Edge{
@@ -58,10 +68,10 @@ func (g *Graph) AddEdge(from, to int64, weight float64, street string) error {
 
 func (g *Graph) RemoveVertex(id int64) error {
 	if g == nil {
-		return errors.New("graph is nil")
+		return errors.New("grafo nulo")
 	}
 	if _, ok := g.Vertices[id]; !ok {
-		return errors.New("vertex not found")
+		return errors.New("vértice não encontrado")
 	}
 	delete(g.Vertices, id)
 	delete(g.Adj, id)
@@ -79,13 +89,13 @@ func (g *Graph) RemoveVertex(id int64) error {
 
 func (g *Graph) RemoveEdge(from, to int64) error {
 	if g == nil {
-		return errors.New("graph is nil")
+		return errors.New("grafo nulo")
 	}
 	if _, ok := g.Vertices[from]; !ok {
-		return errors.New("origin vertex not found")
+		return errors.New("vértice de origem não encontrado")
 	}
 	if _, ok := g.Vertices[to]; !ok {
-		return errors.New("destination vertex not found")
+		return errors.New("vértice de destino não encontrado")
 	}
 	edges := g.Adj[from]
 	for i, edge := range edges {
@@ -94,7 +104,7 @@ func (g *Graph) RemoveEdge(from, to int64) error {
 			return nil
 		}
 	}
-	return errors.New("edge not found")
+	return errors.New("trecho de via não encontrado")
 }
 
 func (g *Graph) BlockEdge(from, to int64) error {
@@ -107,13 +117,13 @@ func (g *Graph) UnblockEdge(from, to int64) error {
 
 func (g *Graph) setEdgeBlocked(from, to int64, blocked bool) error {
 	if g == nil {
-		return errors.New("graph is nil")
+		return errors.New("grafo nulo")
 	}
 	if _, ok := g.Vertices[from]; !ok {
-		return errors.New("origin vertex not found")
+		return errors.New("vértice de origem não encontrado")
 	}
 	if _, ok := g.Vertices[to]; !ok {
-		return errors.New("destination vertex not found")
+		return errors.New("vértice de destino não encontrado")
 	}
 	for _, edge := range g.Adj[from] {
 		if edge.To == to {
@@ -121,5 +131,5 @@ func (g *Graph) setEdgeBlocked(from, to int64, blocked bool) error {
 			return nil
 		}
 	}
-	return errors.New("edge not found")
+	return errors.New("trecho de via não encontrado")
 }
