@@ -7,13 +7,13 @@ import (
 
 func (g *Graph) ShortestPath(startID, endID int64) (RouteResult, error) {
 	if g == nil || len(g.Vertices) == 0 {
-		return RouteResult{}, errors.New("graph is empty")
+		return RouteResult{}, errors.New("nenhum mapa carregado")
 	}
 	if _, ok := g.Vertices[startID]; !ok {
-		return RouteResult{}, errors.New("origin vertex not found")
+		return RouteResult{}, errors.New("vértice de origem não encontrado")
 	}
 	if _, ok := g.Vertices[endID]; !ok {
-		return RouteResult{}, errors.New("destination vertex not found")
+		return RouteResult{}, errors.New("vértice de destino não encontrado")
 	}
 	if startID == endID {
 		return RouteResult{
@@ -65,7 +65,7 @@ func (g *Graph) ShortestPath(startID, endID int64) (RouteResult, error) {
 	}
 
 	if math.IsInf(dist[endID], 1) {
-		return RouteResult{}, errors.New("destination is unreachable")
+		return RouteResult{}, errors.New("destino inalcançável com as interdições atuais")
 	}
 
 	var reversedPath []int64
@@ -80,7 +80,7 @@ func (g *Graph) ShortestPath(startID, endID int64) (RouteResult, error) {
 		reversedStreets = append(reversedStreets, street)
 		parent, ok := prev[curr]
 		if !ok {
-			return RouteResult{}, errors.New("destination is unreachable")
+			return RouteResult{}, errors.New("destino inalcançável com as interdições atuais")
 		}
 		curr = parent
 	}
