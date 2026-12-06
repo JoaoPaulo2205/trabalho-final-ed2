@@ -140,7 +140,15 @@ Rota no mapa de Rio Verde entre:
 | Trecho da Rua Honorina Campos de Leão interditado | **2.526,1 m** (+893,2 m) | 52 | Rua Major Rocha → Rua 27 → Rua Honorina Campos de Leão → Rua 26 → Rua Ana Mota → Alameda Eurico Veloso do Carmo → Rua Nizo Jaime de Gusmão → Alameda Eurico Veloso do Carmo → (via sem nome) → Rua Coronel Vaiano → Rua São Sebastião → Rua Paulo Finholdt → Rua Senador Martins Borges |
 | Trecho liberado | **1.632,9 m** | 29 | volta à rota normal |
 
-**Destino inalcançável:** partindo de um ponto da Avenida Presidente Vargas (-17.798094, -50.938382) que tem uma única saída, interditar essa saída faz o Dijkstra esgotar o heap sem alcançar o destino, e o sistema responde com a mensagem de destino inalcançável, sem encerrar.
+Capturas da interface (modo offline, sem chave do Google Maps):
+
+| Rota normal | Trecho interditado | Trecho liberado |
+| :---: | :---: | :---: |
+| ![Rota normal](img/02-rota.png) | ![Trecho interditado](img/03-interdicao.png) | ![Trecho liberado](img/04-liberada.png) |
+
+**Destino inalcançável:** partindo de um ponto da Avenida Presidente Vargas (-17.798094, -50.938382) que tem uma única saída, interditar essa saída faz o Dijkstra esgotar o heap sem alcançar o destino, e o sistema responde com a mensagem "destino inalcançável com as interdições atuais", sem encerrar.
+
+![Destino inalcançável](img/05-inalcancavel.png)
 
 ## 8. Desempenho medido
 
