@@ -701,19 +701,32 @@ function renderRoutePanel(data) {
     const list = document.getElementById('street-list');
     list.innerHTML = '';
 
+    const groups = [];
     for (let i = 0; i < data.path.length - 1; i++) {
-        const u = data.path[i].ID;
-        const v = data.path[i + 1].ID;
-        const st = data.streets[i] || `Trecho ${u} → ${v}`;
+        const street = data.streets[i] || 'Via sem nome';
+        const last = groups[groups.length - 1];
+        if (last && last.street === street) {
+            last.segments.push(i);
+        } else {
+            groups.push({ street, segments: [i] });
+        }
+    }
+
+    groups.forEach((group, index) => {
+        const middle = group.segments[Math.floor(group.segments.length / 2)];
+        const u = data.path[middle].ID;
+        const v = data.path[middle + 1].ID;
+        const count = group.segments.length;
+        const detail = count > 1 ? ` <small>(${count} trechos)</small>` : '';
 
         const li = document.createElement('li');
         li.className = 'street-item';
         li.innerHTML = `
-      <span>${i + 1}. ${st}</span>
+      <span>${index + 1}. ${group.street}${detail}</span>
       <button class="btn-sign" title="Interditar via" onclick="toggleBlock(${u}, ${v}, true)">⛔</button>
     `;
         list.appendChild(li);
-    }
+    });
 }
 
 function formatDistance(meters) {
