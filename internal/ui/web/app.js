@@ -9,15 +9,31 @@ const state = {
     markers: { a: null, b: null, signs: [] },
     polylines: { active: null, previous: null, edges: [] },
     animTimer: null,
-    canvasBounds: null
+    canvasBounds: null,
+    view: {
+        scale: 1,
+        offsetX: 0,
+        offsetY: 0,
+        dragging: false,
+        dragged: false,
+        lastX: 0,
+        lastY: 0,
+        hoverVertex: null
+    }
 };
 
 async function init() {
-    await refreshStats();
-    await loadEdges();
-    await renderBlockedList();
-
     document.getElementById('btn-clear').addEventListener('click', clearSelection);
+
+    try {
+        await refreshStats();
+        await loadEdges();
+        await renderBlockedList();
+    } catch {
+        enableOfflineMode('Servidor Desconectado');
+        showAlert('Não foi possível conectar ao backend Go. Verifique se "go run ./cmd/app" está rodando.');
+        return;
+    }
 
     try {
         const res = await fetch('/api/config');
@@ -57,8 +73,8 @@ function isEdgeOnActiveRoute(edge) {
     }
     const path = state.currentRoute.path;
     for (let i = 0; i < path.length - 1; i++) {
-        const u = path[i].id;
-        const v = path[i + 1].id;
+        const u = path[i].ID;
+        const v = path[i + 1].ID;
         if ((edge.from === u && edge.to === v) || (edge.from === v && edge.to === u)) {
             return true;
         }
@@ -162,6 +178,7 @@ function enableOfflineMode(label) {
     document.getElementById('google-map').classList.add('hidden');
     const canvas = document.getElementById('offline-canvas');
     canvas.classList.remove('hidden');
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
 
     const resize = () => {
         canvas.width = canvas.parentElement.clientWidth;
@@ -171,15 +188,68 @@ function enableOfflineMode(label) {
     window.addEventListener('resize', resize);
     resize();
 
+    canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        const zoomFactor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+        const nextScale = Math.min(12, Math.max(0.5, state.view.scale * zoomFactor));
+        const ratio = nextScale / state.view.scale;
+
+        state.view.offsetX = mx - ratio * (mx - state.view.offsetX);
+        state.view.offsetY = my - ratio * (my - state.view.offsetY);
+        state.view.scale = nextScale;
+        drawOfflineCanvas();
+    }, { passive: false });
+
+    canvas.addEventListener('mousedown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        state.view.dragging = true;
+        state.view.dragged = false;
+        state.view.lastX = e.clientX - rect.left;
+        state.view.lastY = e.clientY - rect.top;
+        canvas.style.cursor = 'grabbing';
+    });
+
+    window.addEventListener('mouseup', () => {
+        if (!state.view.dragging) return;
+        state.view.dragging = false;
+        canvas.style.cursor = 'crosshair';
+    });
+
     canvas.addEventListener('mousemove', (e) => {
         const rect = canvas.getBoundingClientRect();
         const x = e.clientX - rect.left;
         const y = e.clientY - rect.top;
+
+        if (state.view.dragging) {
+            const dx = x - state.view.lastX;
+            const dy = y - state.view.lastY;
+            if (Math.hypot(dx, dy) > 4) {
+                state.view.dragged = true;
+            }
+            state.view.offsetX += dx;
+            state.view.offsetY += dy;
+            state.view.lastX = x;
+            state.view.lastY = y;
+            drawOfflineCanvas();
+            return;
+        }
+
         const hoveredSign = findClickedSignButton(x, y);
-        canvas.style.cursor = hoveredSign ? 'pointer' : 'crosshair';
+        state.view.hoverVertex = hoveredSign ? null : findClosestScreenVertex(x, y, 16);
+        canvas.style.cursor = hoveredSign ? 'pointer' : (state.view.hoverVertex ? 'pointer' : 'crosshair');
+        drawOfflineCanvas();
     });
 
     canvas.addEventListener('click', (e) => {
+        if (state.view.dragged) {
+            state.view.dragged = false;
+            return;
+        }
+
         const rect = canvas.getBoundingClientRect();
         const x = e.clientX - rect.left;
         const y = e.clientY - rect.top;
@@ -206,22 +276,83 @@ function computeCanvasBounds() {
     state.canvasBounds = { minLat, maxLat, minLon, maxLon };
 }
 
-function latLonToCanvas(lat, lon, w, h) {
+function baseLatLonToScreen(lat, lon, w, h) {
     if (!state.canvasBounds) computeCanvasBounds();
     const { minLat, maxLat, minLon, maxLon } = state.canvasBounds;
-    const pad = 80;
+    const pad = 60;
     const x = pad + ((lon - minLon) / (maxLon - minLon || 1)) * (w - pad * 2);
     const y = h - pad - ((lat - minLat) / (maxLat - minLat || 1)) * (h - pad * 2);
     return { x, y };
 }
 
+function latLonToCanvas(lat, lon, w, h) {
+    const base = baseLatLonToScreen(lat, lon, w, h);
+    return {
+        x: base.x * state.view.scale + state.view.offsetX,
+        y: base.y * state.view.scale + state.view.offsetY
+    };
+}
+
 function canvasToLatLon(x, y, w, h) {
     if (!state.canvasBounds) computeCanvasBounds();
     const { minLat, maxLat, minLon, maxLon } = state.canvasBounds;
-    const pad = 80;
-    const lon = minLon + ((x - pad) / (w - pad * 2)) * (maxLon - minLon);
-    const lat = minLat + ((h - pad - y) / (h - pad * 2)) * (maxLat - minLat);
+    const pad = 60;
+    const baseX = (x - state.view.offsetX) / state.view.scale;
+    const baseY = (y - state.view.offsetY) / state.view.scale;
+    const lon = minLon + ((baseX - pad) / (w - pad * 2)) * (maxLon - minLon);
+    const lat = minLat + ((h - pad - baseY) / (h - pad * 2)) * (maxLat - minLat);
     return { lat, lon };
+}
+
+function getNodeStreetLabel(nodeId) {
+    const streets = [];
+    const seen = new Set();
+
+    for (const e of state.edges) {
+        if ((e.from === nodeId || e.to === nodeId) && e.street) {
+            const name = e.street.trim();
+            if (name && !seen.has(name)) {
+                seen.add(name);
+                streets.push(name);
+            }
+        }
+    }
+
+    if (streets.length >= 2) {
+        return `${streets[0]} x ${streets[1]}`;
+    }
+    if (streets.length === 1) {
+        return streets[0];
+    }
+    return `#${nodeId}`;
+}
+
+function findClosestScreenVertex(mx, my, maxDist) {
+    const canvas = document.getElementById('offline-canvas');
+    const seen = new Set();
+    let best = null;
+    let bestDist = maxDist;
+
+    for (const e of state.edges) {
+        const candidates = [
+            { ID: e.from, Lat: e.fromLat, Lon: e.fromLon },
+            { ID: e.to, Lat: e.toLat, Lon: e.toLon }
+        ];
+        for (const v of candidates) {
+            if (seen.has(v.ID)) continue;
+            seen.add(v.ID);
+            const pt = latLonToCanvas(v.Lat, v.Lon, canvas.width, canvas.height);
+            const d = Math.hypot(mx - pt.x, my - pt.y);
+            if (d <= bestDist) {
+                bestDist = d;
+                best = {
+                    ...v,
+                    Name: getNodeStreetLabel(v.ID)
+                };
+            }
+        }
+    }
+    return best;
 }
 
 function findClickedSignButton(mx, my) {
@@ -249,11 +380,24 @@ function drawOfflineCanvas() {
 
     const uniqueEdges = [];
     const seen = new Set();
+    const degreeMap = new Map();
+    const streetsByNode = new Map();
+
     state.edges.forEach(e => {
         const key = [Math.min(e.from, e.to), Math.max(e.from, e.to)].join('-');
         if (seen.has(key)) return;
         seen.add(key);
         uniqueEdges.push(e);
+
+        degreeMap.set(e.from, (degreeMap.get(e.from) || 0) + 1);
+        degreeMap.set(e.to, (degreeMap.get(e.to) || 0) + 1);
+
+        if (e.street) {
+            if (!streetsByNode.has(e.from)) streetsByNode.set(e.from, new Set());
+            if (!streetsByNode.has(e.to)) streetsByNode.set(e.to, new Set());
+            streetsByNode.get(e.from).add(e.street);
+            streetsByNode.get(e.to).add(e.street);
+        }
     });
 
     uniqueEdges.forEach(e => {
@@ -267,10 +411,10 @@ function drawOfflineCanvas() {
         if (e.blocked) {
             ctx.strokeStyle = '#ef4444';
             ctx.setLineDash([8, 6]);
-            ctx.lineWidth = 4;
+            ctx.lineWidth = Math.max(2.5, Math.min(6, 3.5 * Math.sqrt(state.view.scale)));
         } else {
             ctx.strokeStyle = '#475569';
-            ctx.lineWidth = 3;
+            ctx.lineWidth = Math.max(1.2, Math.min(4.5, 2 * Math.sqrt(state.view.scale)));
         }
         ctx.stroke();
         ctx.restore();
@@ -284,64 +428,92 @@ function drawOfflineCanvas() {
     }
 
     uniqueEdges.forEach(e => {
+        if (!shouldShowSign(e)) return;
         const p1 = latLonToCanvas(e.fromLat, e.fromLon, w, h);
         const p2 = latLonToCanvas(e.toLat, e.toLon, w, h);
         const midX = (p1.x + p2.x) / 2;
         const midY = (p1.y + p2.y) / 2;
-        const showSign = shouldShowSign(e);
 
-        ctx.fillStyle = e.blocked ? '#fca5a5' : '#cbd5e1';
-        ctx.font = 'bold 11px sans-serif';
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(midX, midY, 15, 0, Math.PI * 2);
+        ctx.fillStyle = e.blocked ? '#dc2626' : '#0f172a';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = e.blocked ? '#ffffff' : '#38bdf8';
+        ctx.stroke();
+
+        ctx.font = '15px sans-serif';
         ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillText(e.street, midX, showSign ? midY - 22 : midY - 8);
-
-        if (showSign) {
-            ctx.save();
-            ctx.beginPath();
-            ctx.arc(midX, midY, 15, 0, Math.PI * 2);
-            ctx.fillStyle = e.blocked ? '#dc2626' : '#0f172a';
-            ctx.fill();
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = e.blocked ? '#ffffff' : '#38bdf8';
-            ctx.stroke();
-
-            ctx.font = '15px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('⛔', midX, midY + 1);
-            ctx.restore();
-        }
+        ctx.textBaseline = 'middle';
+        ctx.fillText('⛔', midX, midY + 1);
+        ctx.restore();
     });
 
     const drawnNodes = new Set();
-    state.edges.forEach(e => {
+    uniqueEdges.forEach(e => {
         [
             { id: e.from, lat: e.fromLat, lon: e.fromLon },
             { id: e.to, lat: e.toLat, lon: e.toLon }
         ].forEach(n => {
             if (drawnNodes.has(n.id)) return;
             drawnNodes.add(n.id);
+
+            const degree = degreeMap.get(n.id) || 0;
+            const streetCount = streetsByNode.get(n.id)?.size || 0;
+            const isIntersection = degree >= 3 || streetCount >= 2;
+
+            const isOrigin = state.origin && state.origin.ID === n.id;
+            const isDest = state.dest && state.dest.ID === n.id;
+            const isHover = state.view.hoverVertex && state.view.hoverVertex.ID === n.id;
+
+            if (!isIntersection && !isOrigin && !isDest && !isHover) {
+                return;
+            }
+
             const { x, y } = latLonToCanvas(n.lat, n.lon, w, h);
 
             let color = '#e2e8f0';
-            let radius = 7;
-            if (state.origin && state.origin.id === n.id) { color = '#16a34a'; radius = 11; }
-            if (state.dest && state.dest.id === n.id) { color = '#dc2626'; radius = 11; }
+            let radius = 4.5;
+            if (isHover) { color = '#38bdf8'; radius = 7; }
+            if (isOrigin) { color = '#16a34a'; radius = 10; }
+            if (isDest) { color = '#dc2626'; radius = 10; }
 
             ctx.beginPath();
             ctx.arc(x, y, radius, 0, Math.PI * 2);
             ctx.fillStyle = color;
             ctx.fill();
             ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 1.5;
             ctx.stroke();
 
-            ctx.fillStyle = '#f8fafc';
-            ctx.font = 'bold 12px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'alphabetic';
-            ctx.fillText(`#${n.id}`, x, y - 14);
+            if (isOrigin || isDest || isHover) {
+                const streetText = isHover ? state.view.hoverVertex.Name : getNodeStreetLabel(n.id);
+                const label = isOrigin ? `A — ${streetText}` : isDest ? `B — ${streetText}` : streetText;
+
+                ctx.save();
+                ctx.font = 'bold 12px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'alphabetic';
+
+                const textWidth = ctx.measureText(label).width;
+                const boxW = textWidth + 14;
+                const boxH = 22;
+                const boxX = x - boxW / 2;
+                const boxY = y - 32;
+
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+                ctx.strokeStyle = isOrigin ? '#16a34a' : isDest ? '#dc2626' : '#38bdf8';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillText(label, x, boxY + 15);
+                ctx.restore();
+            }
         });
     });
 }
@@ -351,7 +523,7 @@ function drawCanvasPath(ctx, path, w, h, color, width) {
     ctx.save();
     ctx.beginPath();
     path.forEach((pt, idx) => {
-        const { x, y } = latLonToCanvas(pt.lat, pt.lon, w, h);
+        const { x, y } = latLonToCanvas(pt.Lat, pt.Lon, w, h);
         if (idx === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
     });
@@ -373,7 +545,7 @@ async function handleMapClick(lat, lon) {
         state.dest = null;
         state.currentRoute = null;
         state.previousRoute = null;
-        document.getElementById('label-origin').textContent = `#${vertex.id} — ${vertex.name}`;
+        document.getElementById('label-origin').textContent = `#${vertex.ID} — ${vertex.Name}`;
         document.getElementById('label-dest').textContent = 'Selecione o destino...';
         document.getElementById('route-card').classList.add('hidden');
         hideAlert();
@@ -387,7 +559,7 @@ async function handleMapClick(lat, lon) {
     }
 
     state.dest = vertex;
-    document.getElementById('label-dest').textContent = `#${vertex.id} — ${vertex.name}`;
+    document.getElementById('label-dest').textContent = `#${vertex.ID} — ${vertex.Name}`;
     updateMarkers();
     await calculateRoute(false);
 }
@@ -400,7 +572,7 @@ function updateMarkers() {
 
     if (state.origin) {
         state.markers.a = new google.maps.Marker({
-            position: { lat: state.origin.lat, lng: state.origin.lon },
+            position: { lat: state.origin.Lat, lng: state.origin.Lon },
             map: state.map,
             label: { text: 'A', color: '#fff', fontWeight: 'bold' },
             icon: {
@@ -416,7 +588,7 @@ function updateMarkers() {
 
     if (state.dest) {
         state.markers.b = new google.maps.Marker({
-            position: { lat: state.dest.lat, lng: state.dest.lon },
+            position: { lat: state.dest.Lat, lng: state.dest.Lon },
             map: state.map,
             label: { text: 'B', color: '#fff', fontWeight: 'bold' },
             icon: {
@@ -440,7 +612,7 @@ async function calculateRoute(keepComparison) {
         state.previousRoute = null;
     }
 
-    const res = await fetch(`/api/route?from=${state.origin.id}&to=${state.dest.id}`);
+    const res = await fetch(`/api/route?from=${state.origin.ID}&to=${state.dest.ID}`);
     const data = await res.json();
 
     if (data.error) {
@@ -473,7 +645,7 @@ function drawGoogleRoute(path) {
 
     if (state.previousRoute && state.previousRoute.path) {
         state.polylines.previous = new google.maps.Polyline({
-            path: state.previousRoute.path.map(p => ({ lat: p.lat, lng: p.lon })),
+            path: state.previousRoute.path.map(p => ({ lat: p.Lat, lng: p.Lon })),
             strokeColor: '#94a3b8',
             strokeOpacity: 0.5,
             strokeWeight: 8,
@@ -482,7 +654,7 @@ function drawGoogleRoute(path) {
         });
     }
 
-    const coords = path.map(p => ({ lat: p.lat, lng: p.lon }));
+    const coords = path.map(p => ({ lat: p.Lat, lng: p.Lon }));
     state.polylines.active = new google.maps.Polyline({
         path: [],
         strokeColor: '#2563eb',
@@ -530,8 +702,8 @@ function renderRoutePanel(data) {
     list.innerHTML = '';
 
     for (let i = 0; i < data.path.length - 1; i++) {
-        const u = data.path[i].id;
-        const v = data.path[i + 1].id;
+        const u = data.path[i].ID;
+        const v = data.path[i + 1].ID;
         const st = data.streets[i] || `Trecho ${u} → ${v}`;
 
         const li = document.createElement('li');

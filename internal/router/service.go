@@ -216,3 +216,14 @@ func isValidCoordinate(lat, lon float64) bool {
 	}
 	return lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180
 }
+
+func (service *RouterService) Graph() *graph.Graph {
+	if service == nil {
+		return nil
+	}
+
+	service.mu.RLock()
+	defer service.mu.RUnlock()
+
+	return service.graph
+}

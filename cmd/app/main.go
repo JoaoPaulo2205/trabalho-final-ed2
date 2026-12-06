@@ -5,18 +5,24 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/JoaoPaulo2205/trabalho-final-ed2/internal/router"
 	"github.com/JoaoPaulo2205/trabalho-final-ed2/internal/ui"
 )
 
 func main() {
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+	osmPath := os.Getenv("OSM_MAP_PATH")
+	if osmPath == "" {
+		osmPath = "data/mapa.osm"
 	}
 
-	srv := ui.NewMockServer()
-	log.Printf("Servidor rodando em http://localhost:%s", port)
-	if err := http.ListenAndServe(":"+port, srv.Handler()); err != nil {
+	svc := router.NewRouterService()
+	if err := svc.LoadFromOSM(osmPath); err != nil {
+		log.Fatal(err)
+	}
+
+	srv := ui.NewServer(svc, svc.Graph())
+	log.Println("Servidor rodando em http://localhost:8080")
+	if err := http.ListenAndServe(":8080", srv.Handler()); err != nil {
 		log.Fatal(err)
 	}
 }
