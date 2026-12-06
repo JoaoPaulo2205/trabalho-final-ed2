@@ -229,3 +229,160 @@ func TestServiceLoadsLocalMap(t *testing.T) {
 		t.Errorf("vertice mais proximo deveria ser o proprio %d, obtido %+v (erro: %v)", results[0].ID, nearest, err)
 	}
 }
+
+func loadSampleService(t *testing.T) *RouterService {
+	t.Helper()
+	osmMap, err := osm.ParseReader(strings.NewReader(sampleOSM))
+	if err != nil {
+		t.Fatalf("falha ao ler XML de exemplo: %v", err)
+	}
+	service := NewRouterService()
+	if err := service.LoadFromMap(osmMap); err != nil {
+		t.Fatalf("falha ao carregar servico: %v", err)
+	}
+	return service
+}
+
+func TestServiceFindRouteFollowsOneway(t *testing.T) {
+	service := loadSampleService(t)
+
+	route, err := service.FindRoute(1, 4)
+	if err != nil {
+		t.Fatalf("erro inesperado: %v", err)
+	}
+	expectedPath := []int64{1, 2, 3, 4}
+	if len(route.Path) != len(expectedPath) {
+		t.Fatalf("esperado caminho %v, obtido %v", expectedPath, route.Path)
+	}
+	for index, vertexID := range expectedPath {
+		if route.Path[index] != vertexID {
+			t.Fatalf("esperado caminho %v, obtido %v", expectedPath, route.Path)
+		}
+	}
+	if route.TotalDistance <= 0 || len(route.Streets) != 3 || route.Streets[2] != "Avenida Dupla" {
+		t.Errorf("rota inconsistente: %+v", route)
+	}
+
+	if _, err := service.FindRoute(3, 1); err == nil {
+		t.Error("rota contra a mao unica deveria ser inalcancavel")
+	}
+	if _, err := service.FindRoute(1, 999); err == nil {
+		t.Error("destino inexistente deveria retornar erro")
+	}
+}
+
+func TestServiceStatsAndBlocking(t *testing.T) {
+	service := loadSampleService(t)
+
+	vertices, edges, blocked := service.Stats()
+	if vertices != 6 || edges != 7 || blocked != 0 {
+		t.Fatalf("esperado (6, 7, 0), obtido (%d, %d, %d)", vertices, edges, blocked)
+	}
+
+	if err := service.BlockStreet(3, 4); err != nil {
+		t.Fatalf("erro ao interditar: %v", err)
+	}
+	if _, _, blocked := service.Stats(); blocked != 1 {
+		t.Fatalf("esperado 1 trecho interditado, obtido %d", blocked)
+	}
+	if _, err := service.FindRoute(1, 4); err == nil {
+		t.Error("rota deveria ficar inalcancavel com o unico acesso interditado")
+	}
+
+	if err := service.UnblockStreet(3, 4); err != nil {
+		t.Fatalf("erro ao liberar: %v", err)
+	}
+	if _, err := service.FindRoute(1, 4); err != nil {
+		t.Errorf("rota deveria voltar apos liberar: %v", err)
+	}
+
+	if err := service.BlockStreet(1, 3); err == nil {
+		t.Error("interditar trecho inexistente deveria retornar erro")
+	}
+	if err := service.BlockStreet(2, 1); err == nil {
+		t.Error("interditar sentido inexistente da mao unica deveria retornar erro")
+	}
+}
+
+func TestServiceRouteOperationsWithoutMap(t *testing.T) {
+	service := NewRouterService()
+	if _, err := service.FindRoute(1, 2); err == nil {
+		t.Error("rota sem mapa deveria retornar erro")
+	}
+	if err := service.BlockStreet(1, 2); err == nil {
+		t.Error("interdicao sem mapa deveria retornar erro")
+	}
+	if err := service.UnblockStreet(1, 2); err == nil {
+		t.Error("liberacao sem mapa deveria retornar erro")
+	}
+	if vertices, edges, blocked := service.Stats(); vertices != 0 || edges != 0 || blocked != 0 {
+		t.Error("estatisticas sem mapa deveriam ser zero")
+	}
+
+	var nilService *RouterService
+	if _, err := nilService.FindRoute(1, 2); err == nil {
+		t.Error("servico nulo deveria retornar erro")
+	}
+	if err := nilService.BlockStreet(1, 2); err == nil {
+		t.Error("servico nulo deveria retornar erro")
+	}
+	if vertices, _, _ := nilService.Stats(); vertices != 0 {
+		t.Error("servico nulo deveria retornar estatisticas zeradas")
+	}
+}
+
+func TestServiceRealMapBlockingChangesRoute(t *testing.T) {
+	service := NewRouterService()
+	if err := service.LoadFromOSM(filepath.Join("..", "..", "data", "mapa.osm")); err != nil {
+		t.Fatalf("falha ao carregar data/mapa.osm: %v", err)
+	}
+
+	vertices, edges, _ := service.Stats()
+	if vertices == 0 || edges == 0 {
+		t.Fatalf("grafo vazio: %d vertices, %d arestas", vertices, edges)
+	}
+
+	start, err := service.FindNearestVertex(-17.7915, -50.9330)
+	if err != nil {
+		t.Fatalf("falha ao achar origem: %v", err)
+	}
+	end, err := service.FindNearestVertex(-17.8020, -50.9220)
+	if err != nil {
+		t.Fatalf("falha ao achar destino: %v", err)
+	}
+
+	original, err := service.FindRoute(start.ID, end.ID)
+	if err != nil {
+		t.Fatalf("rota original nao encontrada: %v", err)
+	}
+	if len(original.Path) < 3 || original.TotalDistance <= 0 {
+		t.Fatalf("rota original inesperada: %+v", original)
+	}
+
+	middle := len(original.Path) / 2
+	blockedFrom, blockedTo := original.Path[middle-1], original.Path[middle]
+	if err := service.BlockStreet(blockedFrom, blockedTo); err != nil {
+		t.Fatalf("falha ao interditar trecho da rota: %v", err)
+	}
+
+	detour, err := service.FindRoute(start.ID, end.ID)
+	if err != nil {
+		t.Fatalf("desvio nao encontrado: %v", err)
+	}
+	if detour.TotalDistance < original.TotalDistance {
+		t.Errorf("desvio (%.1f m) nao pode ser menor que a rota original (%.1f m)", detour.TotalDistance, original.TotalDistance)
+	}
+	for index := 0; index+1 < len(detour.Path); index++ {
+		if detour.Path[index] == blockedFrom && detour.Path[index+1] == blockedTo {
+			t.Fatal("desvio nao deveria passar pelo trecho interditado")
+		}
+	}
+
+	if err := service.UnblockStreet(blockedFrom, blockedTo); err != nil {
+		t.Fatalf("falha ao liberar trecho: %v", err)
+	}
+	restored, err := service.FindRoute(start.ID, end.ID)
+	if err != nil || restored.TotalDistance != original.TotalDistance {
+		t.Errorf("rota liberada deveria voltar a %.1f m, obtido %+v (erro: %v)", original.TotalDistance, restored, err)
+	}
+}
